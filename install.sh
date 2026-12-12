@@ -1,4 +1,8 @@
 #!/bin/bash
+# 【这个脚本是原版遗留的，DSH 版不再使用】
+# DSH 版请用：node setup.mjs   （Windows / Mac 都能跑，见 README.md）
+# 下面这份只支持 Mac，而且会去装 Claude Code 的那套 skill 目录，别在 DSH 版上用。
+#
 # Vibe Learning：安装，或者更新到最新（只支持 Mac）。
 #
 #   curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install.sh | bash

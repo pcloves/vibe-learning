@@ -1,6 +1,8 @@
-# Vibe Learning：给维护它的 AI 看
+# Vibe Learning（DSH 版）：给维护它的 AI 看
 
-新开一个会话，先读这一页：产品是什么、怎么运转、改东西要守的规矩。在这个目录里开会话，Claude Code 会自动读到它（`CLAUDE.md` 引用了它），Codex 也会读。给人看的说明在 `README.md`；页面和回答为什么是现在这样，在 `docs/design.md`。
+> **这一版是改编版**：原版 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 背后调的是 Claude Code；这一版换成 **DeepSeek Harness（DSH）**，并把安装/启动改成 Windows 优先。除了「叫哪个 AI」和安装脚本，其余都沿用原版。改之前先读下面「DSH 版改了哪几处」。
+
+新开一个会话，先读这一页：产品是什么、怎么运转、改东西要守的规矩。给人看的说明在 `README.md`；页面和回答为什么是现在这样，在 `docs/design.md`。
 
 **本机如果有 `local/` 文件夹**（不进 git），里面是维护者自己的笔记，先读 `local/NOTES.md`，它补充、也优先于这一页。
 
@@ -11,21 +13,56 @@
 一个在自己电脑上运行的学习小产品。学习者在首页写一句想学的，AI 回答，每个回答配一张 AI 自己画的图（SVG），帮他在脑子里搭起模型；讲的是有先后的事，这张图分几页亮出来，边讲边画：每页出一个变化，讲它的话就画在图里、挨着它（`answer-spec.md`「一步步翻」）。回答里哪段没懂，选中它接着问，问答挂在旁边的备注里，备注还能展开成整页；左边的目录、顶上的地图记着一路是怎么问下来的。想检查自己懂没懂，点白框右上角的图标开一页复述，用自己的话讲，AI 把他讲的模型画出来、和正确的对比、改正；改好的图可以收进首页的「思维模型」。
 
 ```
-浏览器里的页面  ⇄  serve.mjs（本机服务，127.0.0.1:4178）  ⇄  claude -p（学习者自己的 Claude Code 登录和额度）
+浏览器里的页面  ⇄  serve.mjs（本机服务，127.0.0.1:4178）  ⇄  dsh headless（学习者自己的 DSH 和模型）
                          │
                   ~/.vibe-learning/<项目>/：topic.json、data/qa/<id>.json、files/
 ```
 
-- **装**：`install.sh` 把这个文件夹放到 `~/.claude/skills/vibe-learning/`（它本身就是一个 Claude Code skill，`SKILL.md` 在根目录），没有合适的 Node 就下载一份放进 `~/.vibe-learning/_node/`，再运行 `setup.mjs`：做 Mac 图标、桌面放快捷方式、打开首页。再运行一次 `install.sh` 就是更新。
-- **打开**：点「Vibe Learning」图标，或者 `node serve.mjs`，两者一样：服务没开就在后台开起来，再在浏览器里打开首页 `http://127.0.0.1:4178/`。服务一直开到关机。在 Claude Code 里打 `/vibe-learning` 也行（照 `SKILL.md` 打开图标）。
+- **装**：把仓库放在一个固定目录，运行 `node setup.mjs`。它确认能找到 `dsh`、读得到 DSH 的模型凭证，在桌面放一个启动脚本（Windows 是 `.cmd`，Mac/Linux 是 `.command`），然后打开首页。没有 `install.sh` 了。
+- **打开**：双击桌面上的「Vibe Learning」，或者 `node serve.mjs`，两者一样：服务没开就在后台开起来，再在浏览器里打开首页 `http://127.0.0.1:4178/`。服务一直开到关机。`node serve.mjs stop` 关掉，`node serve.mjs run` 前台运行。
 - **开新项目**：首页写一句话 → `POST /api/new` 建好 `<项目>/topic.json`（带 `preparing`）→ 页面跳到 `/<项目>/?ask=<原话>`，自己开始回答这句话。同时服务在后台（`prepareTopic`）照 `topic-spec.md` 让 AI 起标题、写底稿、找资料、想几个接着问的问题，写回 `topic.json`；页面发现它变了，不刷新就换上新标题。
-- **提问**：`template.html` 里的 `buildPrompt()` 把材料拼成一条消息：学习者是谁、项目、资料在哪、底稿、`answer-spec.md` 全文、这一页是怎么一路长出来的、这一页最近 5 个问答、是不是在备注卡片里问的、问题本身。发到 `api/ask`，服务用 `runAgent()` 起 `claude -p`（Opus，思考力度 high）。回答是一行一个 JSON（文字块、图块），服务边收边转给页面，页面边收边画，写完存成 `data/qa/<id>.json`。
-- **AI 能碰什么**：能上网查；默认只读得到这个项目的文件夹和 `sources` 里写的路径（数据目录的 `settings.json` 里 `readAnywhere: true` 时整台电脑都读得到）；只能往项目的 `files/` 里写；不能运行命令。见 `serve.mjs` 的 `CLAUDE_TOOLS`。
+- **提问**：`template.html` 里的 `buildPrompt()` 把材料拼成一条消息：学习者是谁、项目、资料在哪、底稿、`answer-spec.md` 全文、这一页是怎么一路长出来的、这一页最近 5 个问答、是不是在备注卡片里问的、问题本身。发到 `/<项目>/api/ask`，服务用 `runAgent()` 起 `dsh headless --json`。回答是一行一个 JSON（文字块、图块），服务把整段文字转给页面，页面收完就画，写完存成 `data/qa/<id>.json`。
+- **AI 能碰什么**：能上网查；默认只读得到这个项目的文件夹（工作目录）和 `sources` 里写的路径（`--add-dir`）；写只允许 `files/`；不给运行命令的工具。见 `serve.mjs` 的 `DSH_TOOLS`。
 - **页面自己更新**：开着的页面每两秒问一次 `api/rev`。`template.html`、`home.html`、`answer-spec.md` 改了就刷新；`topic.json` 变了就重新取项目信息。
+
+## DSH 版改了哪几处
+
+改动集中，就这几处，别的地方和原版一样：
+
+1. **`serve.mjs` 的 `startAgent()`**：从 `claude -p --output-format stream-json` 换成 `dsh headless --json`。调用方接口没变，还是 `{ prompt, cwd, tools, onDelta, onStatus }` → `{ done, kill }`。
+2. **`serve.mjs` 的模型凭证**：DSH 桌面版把 key 存在 `~/.dsh/.credentials.yaml` 的 `refs` 里，命令行子进程默认读不到。`agentEnv()` 用 `readCredentialRefs()` 把它读出来注入子进程环境。
+3. **`serve.mjs` 的 `headlessPatch()`**：**这是最容易出问题的一处，改之前一定要看。** `dsh headless` 用的是它自己的 profile（只有 `dsh-base` + `dsh-headless`），里面**没有任何 provider**，所以直接跑会报 `no API key for provider route`。解决办法是把用户桌面版 profile（`~/.dsh/profiles/desktop/cordis.patch.yml`）里 `llm-pi-ai` 的 `providers` 整段搬进一个临时 patch 文件，连同 `agent-default-model` 一起，用 `--patch` 交给 headless。这样用户在 DSH 里换模型、加 provider，这里自动跟着变。
+4. **工具名与权限**：DSH 工具名是小写（`read` / `grep` / `glob` / `web_search` / `write`），`toolStatus()` 按小写匹配并兼容两套参数名。
+5. **`setup.mjs` 重写**：原版是 Mac 专属（`/Applications`、`open`、.app 图标）。现在跨平台：找 `dsh`、读凭证、桌面放 `.cmd`（Windows）或 `.command`（Mac）。`install.sh`、`mac/make-app.mjs` 保留但不再使用。
+6. **`serve.mjs` 打开浏览器**：加了 Windows 分支（`cmd /c start`）。
+
+### 调 dsh 的参数顺序（容易踩）
+
+```
+dsh --profile headless [--patch <file>] headless --json --approval-policy never [--add-dir <dir>] <task>
+```
+
+- `--profile` / `--patch` 是**启动器参数**，必须写在 `headless` 子命令**前面**；写在后面会报 `unknown option`。
+- `headless` **不接 `--model`**，模型由 patch 里的 `agent-default-model` 决定。
+- 任务文本可以走参数，也可以从 stdin 读（`-`）。
+
+### 事件格式（`dsh headless --json` 的 stdout，一行一个）
+
+```
+{"type":"session","sessionId":…,"cwd":…}
+{"type":"status","phase":"turn_start"|"step_start"|"step_end"|"turn_end", …}
+{"type":"thinking","text":…}          # 推理内容
+{"type":"text","text":…}              # 一个 step 的整段文字
+{"type":"tool_call","callId":…,"tool":"read","input":{…}}
+{"type":"tool_result","callId":…,"status":"completed"|"error","result":…}
+{"type":"final","sessionId":…,"reason":{…}|null,"text":…}
+```
+
+**重要**：`text` 是**按 step 整块**给的，不是逐字增量（DSH 有意只从持久化提交点投影，保证流里不出现没落盘的内容）。所以 `startAgent()` 把同一 step 的片段攒起来、`step_end` 再一次性交给页面，避免重复。这也意味着这一版无法「逐字写」，是整段出现。
 
 ## 换成别的 AI（Codex 等）
 
-只有 `serve.mjs` 的 `startAgent()` 在调 `claude -p`：输入是一段文字（提示词），输出要边写边交出文字（`onDelta`），查资料时报个状态（`onStatus`），最后给出全文。换成别的命令行 AI，改这一个函数，再照 `CLAUDE_TOOLS` 的意思给它同样的权限（能上网、只读项目文件夹、只写 `files/`、不能运行命令）。画图的质量要实际问几个问题看看，回答格式在 `answer-spec.md`。
+只有 `serve.mjs` 的 `startAgent()` 在调 AI：输入是一段文字（提示词），输出要在写的过程中交出文字（`onDelta`），查资料时报个状态（`onStatus`），最后给出全文。换成别的命令行 AI，改这一个函数，再照 `DSH_TOOLS` 的意思给它同样的权限（能上网、只读项目文件夹、只写 `files/`、不给运行命令）。画图的质量要实际问几个问题看看，回答格式在 `answer-spec.md`。
 
 ## 文件
 
